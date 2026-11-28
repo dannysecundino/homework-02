@@ -559,7 +559,131 @@ cat("\n\n")
 # Fourth Question
 # =========================
 
+# 0. Defining the parameters of the question
+# number of paired observations [we call it n_obs to not overwrite n = 50, the size of the binomial of the first question]
+n_obs <- 100
 
+# 1. Generating the samples of X and T
+# X ~ Bin(n, p) (first question) and T ~ Normal(mu, sigma) (third question)
+# [the i-th value of T and the i-th value of X were obtained at the same instant, so they form a pair]
+set.seed(M)                                        # reproducible simulation (seed defined only once)
+x_obs <- rbinom(n_obs, size = n, prob = p)         # number of requests requiring additional processing
+temp_obs <- box_muller(n_obs, mu, sigma)           # CPU temperatures (function of the third question)
 
-# X. Presenting our results
-cat("=========================Fourth Question==========================\n")
+# pairing the observations by position
+data_pairs <- data.frame(x = x_obs, temp = temp_obs)
+
+# 2. Scatter plot of T as a function of X and Pearson correlation coefficient
+# scatter plot (T on the vertical axis and X on the horizontal axis)
+plot(data_pairs$x, data_pairs$temp,
+     pch = 19,                                     # circle symbol
+     col = "steelblue",
+     main = "Scatter Plot of CPU Temperature (T) vs Requests (X)",
+     xlab = "X (number of requests requiring additional processing)",
+     ylab = "T (CPU temperature, °C)")
+
+# Pearson correlation coefficient (native function of R)
+r_pearson <- cor(data_pairs$x, data_pairs$temp)
+
+# checking with the formula
+sxy <- sum((data_pairs$x - mean(data_pairs$x)) * (data_pairs$temp - mean(data_pairs$temp)))
+sxx <- sum((data_pairs$x - mean(data_pairs$x))^2)
+syy <- sum((data_pairs$temp - mean(data_pairs$temp))^2)
+r_pearson_formula <- sxy / sqrt(sxx * syy)
+
+# 3. Simple linear regression by OLS (T as the dependent variable and X as the independent variable)
+# fitting the model with the native function of R: T = beta0 + beta1 * X
+reg <- lm(temp ~ x, data = data_pairs)
+beta0 <- unname(coef(reg)[1])                      # intercept
+beta1 <- unname(coef(reg)[2])                      # slope
+
+# checking with the formulas
+beta1_formula <- sxy / sxx                         # beta1 = sum((x - mean(x)) * (t - mean(t))) / sum((x - mean(x))^2)
+beta0_formula <- mean(data_pairs$temp) - beta1_formula * mean(data_pairs$x)   # beta0 = mean(t) - beta1 * mean(x)
+
+# plotting the fitted regression line over the scatter plot
+plot(data_pairs$x, data_pairs$temp,
+     pch = 19,
+     col = "steelblue",
+     main = "Scatter Plot with Fitted Regression Line",
+     xlab = "X (number of requests requiring additional processing)",
+     ylab = "T (CPU temperature, °C)")
+abline(reg, col = "red", lwd = 2)                  # fitted line
+legend("topright",
+       legend = c("Observations", "Fitted line (OLS)"),
+       col = c("steelblue", "red"),
+       pch = c(19, NA),
+       lty = c(NA, 1),
+       lwd = c(NA, 2))
+
+# 4. Goodness of fit: coefficient of determination (R2) and residuals
+# R2 (native result of the model)
+r_squared <- summary(reg)$r.squared
+
+# checking: R2 by the definition (1 - SSE / SST) and as the square of the correlation coefficient
+res <- resid(reg)                                  # residuals (observed T - fitted T)
+fitted_values <- fitted(reg)                       # values of T fitted by the model
+sse <- sum(res^2)                                  # sum of squared residuals
+sst <- syy                                         # total sum of squares of T
+r_squared_def <- 1 - sse / sst
+r_squared_cor <- r_pearson^2                       # in simple linear regression, R2 = r^2
+
+# summary of the residuals
+mean_res <- mean(res)                              # should be (numerically) zero
+sd_res <- sd(res)                                  # sample standard deviation of the residuals
+res_std_error <- summary(reg)$sigma                # residual standard error (denominator n - 2)
+
+# residuals vs fitted values
+plot(fitted_values, res,
+     pch = 19,
+     col = "steelblue",
+     main = "Residuals vs Fitted Values",
+     xlab = "Fitted values of T (°C)",
+     ylab = "Residuals (°C)")
+abline(h = 0, col = "red", lty = 2, lwd = 2)       # reference line at zero
+
+# 5. Presenting our results
+cat("=========================Fourth Question=========================\n")
+cat("0. Parameters of the question:\n")
+cat("   Number of paired observations: n_obs =", n_obs, "\n")
+cat("\n")
+
+cat("1. Generating the samples of X and T:\n")
+cat("   X ~ Bin(n, p), with n =", n, "and p =", p, "(first question)\n")
+cat("   T ~ Normal(mu, sigma), with mu =", mu, "and sigma =", sigma, "(third question, function box_muller)\n")
+cat("   The seed was defined only once (set.seed(M)) and the observations were paired by position,\n")
+cat("   since the i-th value of T and the i-th value of X were obtained at the same instant.\n")
+cat("   Number of pairs generated:", nrow(data_pairs), "\n")
+cat("   First five pairs (X, T):\n")
+for (i in 1:5){
+    cat("      (", data_pairs$x[i], ",", data_pairs$temp[i], ")\n")
+}
+cat("\n")
+
+cat("2. Scatter plot and Pearson correlation coefficient:\n")
+cat("   The scatter plot of T as a function of X is at the generated pdf Rplots.pdf\n")
+cat("   Pearson correlation coefficient (function cor): r =", r_pearson, "\n")
+cat("   [Checking with the formula: r =", r_pearson_formula, "]\n")
+cat("   The interpretation is on the report.\n")
+cat("\n")
+
+cat("3. Simple linear regression by OLS (T = beta0 + beta1 * X):\n")
+cat("   Intercept (function lm): beta0 =", beta0, "\n")
+cat("   Slope (function lm): beta1 =", beta1, "\n")
+cat("   [Checking with the formulas: beta0 =", beta0_formula, " beta1 =", beta1_formula, "]\n")
+cat("   The plot of the fitted regression line is at the generated pdf Rplots.pdf\n")
+cat("\n")
+
+cat("4. Goodness of fit:\n")
+cat("   Coefficient of determination: R2 =", r_squared, "\n")
+cat("   [Checking: 1 - SSE/SST =", r_squared_def, " and r^2 =", r_squared_cor, "]\n")
+cat("   Residuals: mean =", mean_res, " standard deviation =", sd_res, " residual standard error =", res_std_error, "\n")
+cat("   The plot of the residuals vs fitted values is at the generated pdf Rplots.pdf\n")
+cat("   Note: X and T come from independent random samples (each one from its own distribution),\n")
+cat("   paired only by the instant of observation, so there is no practical link built into the data.\n")
+cat("   Any association found here (r, beta1 and R2) reflects the chance alignment of random samples,\n")
+cat("   and not a relationship between T and X that could be used in practice.\n")
+cat("   The discussion of the limitations of the linear model is on the report.\n")
+cat("\n")
+
+cat("=============================The End==============================\n")
