@@ -523,75 +523,75 @@ e dos momentos (Pontos 1 e 2).
 
 \section{Questão 3}
 
-Esta questão tem o objetivo de modelar a temperatura da CPU sob condições normais de operação por meio de uma distribuição normal, implementar em R a transformação de Box-Muller para gerar valores normais, compará-la ao gerador nativo da linguagem, determinar uma temperatura crítica a partir dos resultados da Questão~1 e avaliar o ajuste das simulações à distribuição teórica. Assim como nas questões anteriores, não há conjunto de dados externo: o modelo é definido pelo enunciado como $T \sim N(62;\; 3{,}5^{2})$ ($\mu = 62\,^\circ\text{C}$ e $\sigma = 3{,}5\,^\circ\text{C}$), e as amostras são simuladas em R com tamanho determinado por $m = E(X)$ da Questão~1. Utilizou-se apenas o R base, com as funções \texttt{runif}, \texttt{rnorm}, \texttt{pbinom}, \texttt{qnorm}, \texttt{pnorm}, \texttt{dnorm}, \texttt{hist} e \texttt{set.seed}. Em cada ponto, o cálculo teórico é apresentado primeiro e, em seguida, comparado aos resultados obtidos no R.
+Esta questão tem o objetivo de modelar a temperatura da CPU sob condições normais de operação como uma variável aleatória contínua normalmente distribuída, implementar em R um gerador de valores normais a partir da transformação de Box-Muller, compará-lo ao gerador nativo da linguagem, determinar uma temperatura crítica associada aos resultados da Questão~1 e avaliar, numérica e visualmente, o ajuste dos dados simulados à distribuição teórica. Assim como nas questões anteriores, não há conjunto de dados externo: o modelo é especificado pelo enunciado, com média $\mu = 62\,^\circ\text{C}$ e desvio padrão $\sigma = 3{,}5\,^\circ\text{C}$, isto é, $T \sim N(62;\; 3{,}5^{2})$, e os dois conjuntos de temperaturas são simulados em R com tamanho determinado pelo valor esperado $m = E(X)$ obtido na Questão~1. Todo o processamento foi realizado apenas com o R base, sem pacotes externos, utilizando as funções \texttt{runif}, \texttt{rnorm}, \texttt{pbinom}, \texttt{qnorm}, \texttt{pnorm}, \texttt{dnorm}, \texttt{hist} e \texttt{set.seed}. Em cada ponto, os resultados teóricos são estabelecidos primeiro e, em seguida, comparados aos valores obtidos computacionalmente.
 
 \subsection{Ponto 1 -- Implementação da Transformação de Box-Muller}
 
-O número de temperaturas da CPU a simular, $n_T$, depende do valor esperado $m = E(X) = 18{,}25$ obtido na Questão~1:
+O número de temperaturas da CPU a simular, $n_T$, depende do valor esperado $m = E(X) = 18{,}25$ calculado na Questão~1:
 \[
 n_T = \text{round}(100\,m) = \text{round}(100 \cdot 18{,}25) \;\Longrightarrow\; \boxed{n_T = 1\,825}
 \]
 
-A transformação de Box-Muller gera variáveis aleatórias normais padrão independentes a partir de variáveis uniformes padrão independentes. A função \texttt{box\_muller(n, mu = 0, sigma = 1)} implementa as três etapas pedidas:
+A transformação de Box-Muller permite gerar variáveis aleatórias normais padrão independentes a partir de variáveis uniformes independentes em $(0, 1)$, explorando a representação em coordenadas polares de um par $(Z_1, Z_2)$ normal bivariado padrão (em que o raio ao quadrado $R^{2} = Z_1^{2} + Z_2^{2}$ segue distribuição exponencial de taxa $1/2$ e o ângulo $\Theta$ é uniforme em $[0, 2\pi)$). O procedimento implementado na função \texttt{box\_muller(n, mu = 0, sigma = 1)} executa as três etapas especificadas:
 \begin{enumerate}[label=(\alph*)]
-    \item \textbf{Geração de uniformes independentes:} geram-se pares $U_1, U_2 \sim \text{Unif}(0, 1)$ independentes com a função \texttt{runif}.
-    \item \textbf{Cálculo das variáveis normais padrão:} para cada par $(U_1, U_2)$, calculam-se dois valores independentes de distribuição $N(0, 1)$:
+    \item \textbf{Geração de uniformes independentes:} geram-se pares $U_1, U_2 \sim \text{Unif}(0, 1)$ independentes por meio da função \texttt{runif}. No R, \texttt{runif} não retorna exatamente $0$ nem $1$, de modo que $\ln(U_1)$ é sempre finito e bem definido.
+    \item \textbf{Cálculo das variáveis normais padrão:} para cada par $(U_1, U_2)$, calculam-se duas variáveis aleatórias independentes com distribuição $N(0, 1)$:
     \[
     Z_1 = \sqrt{-2 \ln(U_1)}\,\cos(2\pi U_2), \qquad Z_2 = \sqrt{-2 \ln(U_1)}\,\sin(2\pi U_2)
     \]
-    Como cada par produz dois valores, para obter $n_T = 1\,825$ observações são necessários $\lceil 1\,825 / 2 \rceil = 913$ pares, totalizando $1\,826$ valores. Os vetores \texttt{z1} e \texttt{z2} são concatenados em \texttt{z} e truncados em \texttt{z[1:n]}, descartando o único valor excedente.
-    \item \textbf{Conversão para temperaturas da CPU:} aplica-se a transformação de locação e escala
+    Como cada par produz dois valores normais padrão, para obter $n_T = 1\,825$ observações são necessários $\lceil n_T / 2 \rceil = \lceil 1\,825 / 2 \rceil = 913$ pares, resultando em $2 \times 913 = 1\,826$ valores. Os vetores \texttt{z1} e \texttt{z2} são concatenados em um único vetor \texttt{z} e truncados ao comprimento exato \texttt{z[1:n]}, descartando o único valor excedente.
+    \item \textbf{Conversão para temperaturas da CPU:} por fim, aplica-se a transformação linear de locação e escala
     \[
     \boxed{T = \mu + \sigma Z = 62 + 3{,}5\,Z}
     \]
-    Como $Z \sim N(0, 1)$, pelas propriedades do valor esperado e da variância tem-se $E(T) = 62 + 3{,}5\,E(Z) = 62\,^\circ\text{C}$ e $\text{Var}(T) = 3{,}5^{2}\,\text{Var}(Z) = 12{,}25\,^\circ\text{C}^{2}$, isto é, $T \sim N(62;\; 3{,}5^{2})$. Com os argumentos padrão \texttt{mu = 0} e \texttt{sigma = 1}, a função devolve valores de $N(0, 1)$; com \texttt{mu = 62} e \texttt{sigma = 3.5}, devolve diretamente as temperaturas simuladas.
+    Como $Z \sim N(0, 1)$, segue das propriedades da distribuição normal que $E(T) = 62 + 3{,}5\,E(Z) = 62\,^\circ\text{C}$ e $\text{Var}(T) = 3{,}5^{2}\,\text{Var}(Z) = 12{,}25\,^\circ\text{C}^{2}$, isto é, $T \sim N(62;\; 3{,}5^{2})$. Com os argumentos padrão \texttt{mu = 0} e \texttt{sigma = 1}, a função devolve valores normais padrão; quando chamada com \texttt{mu = 62} e \texttt{sigma = 3.5}, devolve diretamente as temperaturas simuladas.
 \end{enumerate}
 
 \subsection{Ponto 2 -- Geração dos Conjuntos de Dados Simulados}
 
-Para garantir reprodutibilidade e independência entre as duas amostras, definiu-se a semente aleatória uma única vez antes das simulações (\texttt{set.seed(M)}, com $M = 579763$), gerando os dois conjuntos sequencialmente:
+Para garantir a reprodutibilidade dos experimentos e, ao mesmo tempo, preservar a independência estatística entre as duas amostras, definiu-se uma única semente aleatória fixa antes da geração de ambos os conjuntos (\texttt{set.seed(M)}, com $M = 579763$), gerando os dois vetores sequencialmente:
 \begin{itemize}
-    \item \textbf{Conjunto 1 (\texttt{temp\_bm}):} $n_T = 1\,825$ temperaturas geradas pela função \texttt{box\_muller}, com \texttt{mu = 62} e \texttt{sigma = 3.5};
-    \item \textbf{Conjunto 2 (\texttt{temp\_r}):} $n_T = 1\,825$ temperaturas geradas em seguida pela função nativa \texttt{rnorm}, com os mesmos parâmetros.
+    \item \textbf{Conjunto 1 (\texttt{temp\_bm}):} $n_T = 1\,825$ temperaturas geradas pela função \texttt{box\_muller}, invocada com \texttt{mu = 62} e \texttt{sigma = 3.5};
+    \item \textbf{Conjunto 2 (\texttt{temp\_r}):} $n_T = 1\,825$ temperaturas geradas imediatamente em seguida pela função nativa \texttt{rnorm} do R, com os mesmos parâmetros (que, por padrão, emprega o método da inversão sobre o gerador Mersenne-Twister).
 \end{itemize}
 
-Como verificação inicial, confirmou-se no código que ambos os vetores possuem comprimento exato igual a $n_T = 1\,825$ (variáveis \texttt{len\_bm} e \texttt{len\_r}). As estatísticas descritivas e a comparação com o modelo teórico são apresentadas no ponto a seguir.
+Por consumirem trechos disjuntos da mesma sequência pseudoaleatória, os dois conjuntos são amostras independentes de $N(62;\; 3{,}5^{2})$. Como verificação inicial no código, confirmou-se que ambos possuem comprimento exato igual a $1\,825$ (variáveis \texttt{len\_bm} e \texttt{len\_r}), com médias amostrais de $61{,}9283\,^\circ\text{C}$ (Box-Muller) e $62{,}0000\,^\circ\text{C}$ (\texttt{rnorm}) e desvios padrão amostrais de $3{,}5269\,^\circ\text{C}$ e $3{,}5549\,^\circ\text{C}$, valores próximos aos parâmetros teóricos $\mu = 62\,^\circ\text{C}$ e $\sigma = 3{,}5\,^\circ\text{C}$.
 
 \subsection{Ponto 3 -- Temperatura Crítica $T_{\text{crit}}$ e Análise dos Conjuntos Simulados}
 
-\paragraph{Cálculo teórico de $r$ e de $T_{\text{crit}}$.} Na Questão~1, $X \sim \text{Bin}(50;\; 0{,}365)$ tem valor esperado $m = E(X) = 18{,}25$. Como $X$ assume apenas valores inteiros, $X \ge 18{,}25$ equivale a $X \ge 19$, logo
+\paragraph{Cálculo teórico de $r$ e de $T_{\text{crit}}$.} Na Questão~1, $X \sim \text{Bin}(50;\; 0{,}365)$ tem valor esperado $m = E(X) = 18{,}25$. Como $X$ assume apenas valores inteiros, o evento $X \ge 18{,}25$ equivale a $X \ge 19$, logo
 \[
 r = P(X \ge E(X)) = P(X \ge 19) = 1 - P(X \le 18) = 1 - F(18)
 \]
-Com $F(18) \approx 0{,}5345$ (conforme a Questão~1), obtém-se
+Utilizando $F(18) \approx 0{,}534495$ (já observado na análise da CDF da Questão~1), obtém-se
 \[
-\boxed{r \approx 1 - 0{,}5345 = 0{,}4655}
+\boxed{r \approx 1 - 0{,}534495 = 0{,}465505}
 \]
-O código R confirma esse valor pelo complementar da CDF (\texttt{r\_prob}) e pela soma direta da PMF (\texttt{r\_prob\_check}), ambos iguais a $0{,}465505$. Conforme o enunciado, $r$ é apenas uma meta de confiabilidade estipulada para o exercício, sem implicar relação empírica entre a carga de trabalho e a temperatura da CPU.
+O código R confirma esse valor por dois caminhos equivalentes: o complementar da CDF (\texttt{r\_prob}) e a soma direta da PMF sobre o suporte com $x \ge m$ (\texttt{r\_prob\_check}), ambos iguais a $0{,}4655050$. Conforme observado no enunciado, $r$ é adotado apenas como uma meta de confiabilidade estipulada para o exercício, não implicando uma relação empírica entre a carga de trabalho e a temperatura da CPU.
 
-Para determinar $T_{\text{crit}}$ tal que $P(T > T_{\text{crit}}) = r$, com $T \sim N(62;\; 3{,}5^{2})$, padroniza-se $T$ em termos de $Z = (T - 62)/3{,}5 \sim N(0, 1)$ e da CDF da normal padrão $\Phi(\cdot)$:
+Deseja-se determinar a temperatura crítica $T_{\text{crit}}$ tal que $P(T > T_{\text{crit}}) = r$, com $T \sim N(62;\; 3{,}5^{2})$. Reescrevendo em termos da função de distribuição acumulada da normal padrão $\Phi(\cdot)$,
 \[
-P(T > T_{\text{crit}}) = r \;\Longleftrightarrow\; P(T \le T_{\text{crit}}) = 1 - r \;\Longleftrightarrow\; \Phi\!\left(\frac{T_{\text{crit}} - 62}{3{,}5}\right) = 1 - r \approx 0{,}5345
+P(T > T_{\text{crit}}) = r \;\Longleftrightarrow\; P(T \le T_{\text{crit}}) = 1 - r \;\Longleftrightarrow\; \Phi\!\left(\frac{T_{\text{crit}} - 62}{3{,}5}\right) = 1 - r \approx 0{,}534495
 \]
-Pela tabela da normal padrão, $\Phi(0{,}08) = 0{,}53188$ e $\Phi(0{,}09) = 0{,}53586$, logo $z_{\text{crit}}$ situa-se entre $0{,}08$ e $0{,}09$ (mais próximo de $0{,}09$, o que forneceria $T_{\text{crit}} \approx 62 + 3{,}5 \cdot 0{,}09 = 62{,}315\,^\circ\text{C}$). Avaliando o valor exato no R com \texttt{qnorm(1 - r\_prob, mean = mu, sd = sigma)}, obtém-se $z_{\text{crit}} \approx 0{,}0866$ e
+Invertendo $\Phi$ para obter o quantil padrão $z_{\text{crit}} = \Phi^{-1}(0{,}534495) \approx 0{,}086574$, segue que
 \[
-T_{\text{crit}} = 62 + 3{,}5 \cdot 0{,}0866 \;\Longrightarrow\; \boxed{T_{\text{crit}} \approx 62{,}3030\,^\circ\text{C}}
+T_{\text{crit}} = \mu + \sigma\,z_{\text{crit}} = 62 + 3{,}5 \cdot 0{,}086574 \;\Longrightarrow\; \boxed{T_{\text{crit}} \approx 62{,}3030\,^\circ\text{C}}
 \]
-(variável \texttt{Tcrit} $= 62{,}30301\,^\circ\text{C}$). Como $r \approx 46{,}55\%$ é ligeiramente menor que $50\%$, é coerente que $T_{\text{crit}}$ fique pouco acima da média de $62\,^\circ\text{C}$.
+O código R obtém o mesmo resultado via \texttt{qnorm(1 - r\_prob, mean = mu, sd = sigma)}, com \texttt{Tcrit} $= 62{,}30301\,^\circ\text{C}$. Como $r \approx 46{,}55\%$ é ligeiramente inferior a $50\%$, é coerente que $T_{\text{crit}}$ situe-se pouco acima da média e mediana da distribuição ($0{,}3030\,^\circ\text{C}$, ou $0{,}087$ desvio padrão acima de $62\,^\circ\text{C}$).
 
-\paragraph{Cálculo teórico de $P(T > 68)$ e $P(60 < T < 65)$.} Padronizando $T$ novamente via $Z = (T - 62)/3{,}5 \sim N(0, 1)$, tem-se
+\paragraph{Cálculo teórico de $P(T > 68)$ e $P(60 < T < 65)$.} Padronizando $T$ por meio de $Z = (T - 62)/3{,}5 \sim N(0, 1)$, obtêm-se as probabilidades teóricas:
 \[
-P(T > 68) = 1 - P(T \le 68) = 1 - \Phi\!\left(\frac{68 - 62}{3{,}5}\right) = 1 - \Phi\!\left(\frac{12}{7}\right) \approx 1 - \Phi(1{,}71)
+P(T > 68) = P\!\left(Z > \frac{68 - 62}{3{,}5}\right) = 1 - \Phi\!\left(\frac{12}{7}\right) \approx 1 - \Phi(1{,}7143) \approx 1 - 0{,}95676 = \boxed{0{,}04324}
 \]
-Consultando a tabela da normal padrão, $\Phi(1{,}71) = 0{,}95637$, o que resulta em $P(T > 68) \approx 1 - 0{,}95637 = 0{,}0436$. Sem o arredondamento da tabela, o código R (\texttt{prob\_68\_theo}) fornece $\boxed{P(T > 68) \approx 0{,}0432}$.
-
-Para o intervalo entre $60\,^\circ\text{C}$ e $65\,^\circ\text{C}$, usando a propriedade de simetria $\Phi(-z) = 1 - \Phi(z)$:
 \[
-P(60 < T < 65) = \Phi\!\left(\frac{65 - 62}{3{,}5}\right) - \Phi\!\left(\frac{60 - 62}{3{,}5}\right) = \Phi\!\left(\frac{6}{7}\right) - \Phi\!\left(-\frac{4}{7}\right) = \Phi\!\left(\frac{6}{7}\right) + \Phi\!\left(\frac{4}{7}\right) - 1
+P(60 < T < 65) = P\!\left(\frac{60 - 62}{3{,}5} < Z < \frac{65 - 62}{3{,}5}\right) = \Phi\!\left(\frac{6}{7}\right) - \Phi\!\left(-\frac{4}{7}\right)
 \]
-Arredondando para duas casas decimais na tabela, $\Phi(0{,}86) = 0{,}80511$ e $\Phi(0{,}57) = 0{,}71566$, donde $P(60 < T < 65) \approx 0{,}80511 + 0{,}71566 - 1 = 0{,}5208$. No R, o valor preciso (\texttt{prob\_6065\_theo}) é $\boxed{P(60 < T < 65) \approx 0{,}5205}$, e \texttt{prob\_crit\_theo} confirma $P(T > T_{\text{crit}}) = 0{,}4655 = r$. Assim, sob o modelo adotado, temperaturas acima de $68\,^\circ\text{C}$ ocorrem cerca de $4{,}32\%$ do tempo, enquanto aproximadamente $52{,}05\%$ das leituras concentram-se entre $60\,^\circ\text{C}$ e $65\,^\circ\text{C}$.
+\[
+P(60 < T < 65) \approx \Phi(0{,}8571) - \Phi(-0{,}5714) \approx 0{,}80432 - 0{,}28386 = \boxed{0{,}52046}
+\]
+No R, as variáveis \texttt{prob\_68\_theo} ($0{,}043238$) e \texttt{prob\_6065\_theo} ($0{,}520462$) confirmam exatamente esses resultados, assim como \texttt{prob\_crit\_theo} $= 1 - \texttt{pnorm(Tcrit, 62, 3.5)} = 0{,}465505 = r$. Assim, sob o modelo normal, temperaturas acima de $68\,^\circ\text{C}$ são pouco frequentes (cerca de $4{,}32\%$ do tempo), enquanto mais da metade das leituras (cerca de $52{,}05\%$) concentra-se na faixa moderada entre $60\,^\circ\text{C}$ e $65\,^\circ\text{C}$.
 
-\paragraph{Comparação entre os conjuntos simulados e o modelo teórico.} A Tabela~\ref{tab:q3-resumo} reúne os resultados dos itens (a) a (e) para ambos os conjuntos simulados ($n_T = 1\,825$) e os respectivos valores teóricos.
+\paragraph{Comparação entre os conjuntos simulados e o modelo teórico.} A Tabela~\ref{tab:q3-resumo} consolida os itens (a) a (e) para ambos os conjuntos simulados de tamanho $n_T = 1\,825$, em comparação direta com os respectivos valores teóricos.
 
 \begin{table}[H]
 \centering
@@ -613,24 +613,25 @@ Diferença $P_{\text{emp}}(T > T_{\text{crit}}) - r$ & 0 & $-0{,}0096$ & $+0{,}0
 \end{tabular}
 \end{table}
 
-Analisando os resultados da Tabela~\ref{tab:q3-resumo}:
+Analisando cada aspecto dos resultados obtidos:
 \begin{itemize}
-    \item \textbf{Média e desvio padrão amostrais -- itens (a) e (b):} ambos os conjuntos ficaram muito próximos de $\mu = 62\,^\circ\text{C}$ e $\sigma = 3{,}5\,^\circ\text{C}$. Como o erro padrão teórico da média amostral é $\text{EP}(\bar{T}) = \sigma / \sqrt{n_T} = 3{,}5 / \sqrt{1\,825} \approx 0{,}0819\,^\circ\text{C}$, o desvio observado em Box-Muller ($-0{,}0717\,^\circ\text{C}$) fica abaixo de um erro padrão, enquanto em \texttt{rnorm} a média praticamente coincide com $\mu$. Os desvios padrão amostrais também diferem em menos de $0{,}06\,^\circ\text{C}$ do valor teórico.
-    \item \textbf{Valores mínimo e máximo -- item (c):} no conjunto de Box-Muller, os extremos ($51{,}11\,^\circ\text{C}$ e $72{,}99\,^\circ\text{C}$) ficaram quase simétricos em torno da média, próximos de $\mu \pm 3\sigma$. No conjunto de \texttt{rnorm}, surgiram extremos mais afastados ($49{,}07\,^\circ\text{C}$ e $78{,}03\,^\circ\text{C}$). Como mínimo e máximo dependem de observações isoladas nas caudas, é esperado que apresentem maior variação entre amostras de $1\,825$ valores.
-    \item \textbf{Probabilidades empíricas e teóricas -- item (d):} as proporções observadas acompanharam bem o modelo teórico nos dois geradores: para $T > 68$, obtiveram-se $0{,}0422$ (Box-Muller) e $0{,}0416$ (\texttt{rnorm}) contra $0{,}0432$ teórico; para $60 < T < 65$, obtiveram-se $0{,}5140$ e $0{,}5222$ contra $0{,}5205$. Todas as diferenças ficaram abaixo de $0{,}7$ ponto percentual.
-    \item \textbf{Probabilidade empírica de $T > T_{\text{crit}}$ e comparação com $r$ -- item (e):} as proporções empíricas foram $0{,}4559$ (Box-Muller, diferença de $-0{,}0096$) e $0{,}4701$ (\texttt{rnorm}, diferença de $+0{,}0046$), ambas muito próximas de $r = 0{,}4655$. Como o evento de uma observação superar ou não $T_{\text{crit}}$ segue uma distribuição de Bernoulli com parâmetro $r$, o erro padrão teórico da proporção amostral é
+    \item \textbf{Média e desvio padrão amostrais — itens (a) e (b):} o erro padrão teórico da média amostral é $\text{EP}(\bar{T}) = \sigma / \sqrt{n_T} = 3{,}5 / \sqrt{1\,825} \approx 0{,}0819\,^\circ\text{C}$. O desvio observado na amostra de Box-Muller ($-0{,}0717\,^\circ\text{C}$) equivale a $-0{,}87$ erro padrão, enquanto na amostra de \texttt{rnorm} a média ficou em $61{,}99996\,^\circ\text{C}$, praticamente coincidente com $\mu$. Para o desvio padrão amostral, cujo erro padrão aproximado é $\sigma / \sqrt{2(n_T - 1)} \approx 0{,}0579\,^\circ\text{C}$, as diferenças de $+0{,}0269\,^\circ\text{C}$ (Box-Muller, $+0{,}46$ erro padrão) e $+0{,}0549\,^\circ\text{C}$ (\texttt{rnorm}, $+0{,}95$ erro padrão) também são pequenas e totalmente compatíveis com a variabilidade amostral esperada.
+    \item \textbf{Valores mínimo e máximo — item (c):} no conjunto de Box-Muller, os extremos ($51{,}11\,^\circ\text{C}$ e $72{,}99\,^\circ\text{C}$) posicionam-se de forma quase simétrica em torno da média, a $-3{,}11\,\sigma$ e $+3{,}14\,\sigma$ (amplitude de $21{,}88\,^\circ\text{C}$). No conjunto gerado por \texttt{rnorm}, observaram-se extremos mais distantes, em $49{,}07\,^\circ\text{C}$ ($-3{,}69\,\sigma$) e $78{,}03\,^\circ\text{C}$ ($+4{,}58\,\sigma$, amplitude de $28{,}96\,^\circ\text{C}$). Embora um valor acima de $78\,^\circ\text{C}$ seja bastante raro sob $N(62;\; 3{,}5^{2})$ ($P(T > 78{,}03) \approx 2{,}3 \times 10^{-6}$), eventos extremos isolados nas caudas podem ocorrer em simulações com quase dois mil sorteios sem caracterizar desvio do modelo, sendo essa maior sensibilidade aos extremos uma característica natural das estatísticas de ordem mínimo e máximo.
+    \item \textbf{Probabilidades empíricas e teóricas — item (d):} em $n_T = 1\,825$ observações, a proporção empírica de $T > 68$ foi de $77/1\,825 \approx 0{,}0422$ (Box-Muller) e $76/1\,825 \approx 0{,}0416$ (\texttt{rnorm}), frente ao valor teórico de $0{,}0432$ (diferenças de $-0{,}0010$ e $-0{,}0016$, ambas abaixo de $0{,}35$ erro padrão, sendo $\text{EP} = \sqrt{0{,}04324 \cdot 0{,}95676 / 1\,825} \approx 0{,}0048$). Para o intervalo $60 < T < 65$, observaram-se $938/1\,825 \approx 0{,}5140$ (Box-Muller) e $953/1\,825 \approx 0{,}5222$ (\texttt{rnorm}), contra $0{,}5205$ teórico (diferenças de $-0{,}0065$ e $+0{,}0017$, correspondendo a $-0{,}55$ e $+0{,}15$ erro padrão, pois $\text{EP} \approx 0{,}0117$).
+    \item \textbf{Probabilidade empírica de $T > T_{\text{crit}}$ e comparação com $r$ — item (e):} observaram-se $832$ ocorrências acima de $T_{\text{crit}}$ no conjunto de Box-Muller ($0{,}4559$, diferença de $-0{,}0096$ em relação a $r = 0{,}4655$) e $858$ ocorrências no conjunto de \texttt{rnorm} ($0{,}4701$, diferença de $+0{,}0046$). Como o indicador $\mathbf{1}(T > T_{\text{crit}})$ segue distribuição de Bernoulli com parâmetro $r$, o erro padrão teórico da proporção empírica é
     \[
     \text{EP}(\hat{r}) = \sqrt{\frac{r(1 - r)}{n_T}} = \sqrt{\frac{0{,}465505 \cdot 0{,}534495}{1\,825}} \approx 0{,}0117
     \]
-    (variável \texttt{se\_emp\_crit}). Assim, os desvios observados ficam dentro de um erro padrão ($-0{,}82$ e $+0{,}40$ erro padrão), indicando boa concordância com a meta teórica $r$.
+    (variável \texttt{se\_emp\_crit}). Assim, os desvios observados correspondem a $-0{,}82$ erro padrão (Box-Muller) e $+0{,}40$ erro padrão (\texttt{rnorm}), ambos dentro de um único erro padrão. Os resultados indicam concordância estatística entre as probabilidades empíricas dos dois geradores e a meta teórica $r$.
 \end{itemize}
 
 \subsection{Ponto 4 -- Histogramas das Temperaturas Simuladas e PDF Normal Teórica}
 
-A Figura~\ref{fig:q3-hist} mostra os histogramas em escala de densidade (\texttt{freq = FALSE}, \texttt{breaks = 30}) dos dois conjuntos simulados, sobrepostos à função densidade de probabilidade (PDF) teórica de $T \sim N(62;\; 3{,}5^{2})$:
+A Figura~\ref{fig:q3-hist} apresenta os histogramas em escala de densidade (\texttt{freq = FALSE}, com \texttt{breaks = 30}) dos dois conjuntos simulados, sobrepostos à função densidade de probabilidade (PDF) teórica de $T \sim N(62;\; 3{,}5^{2})$:
 \[
 f(t) = \frac{1}{\sigma\sqrt{2\pi}}\,\exp\!\left(-\frac{(t - \mu)^{2}}{2\sigma^{2}}\right) = \frac{1}{3{,}5\sqrt{2\pi}}\,\exp\!\left(-\frac{(t - 62)^{2}}{24{,}5}\right), \qquad t \in \mathbb{R}
 \]
+cujo valor máximo ocorre em $t = \mu = 62\,^\circ\text{C}$, com densidade de pico $f(62) = (3{,}5\sqrt{2\pi})^{-1} \approx 0{,}1140$.
 
 \begin{figure}[!htb]
 \centering
@@ -651,9 +652,9 @@ f(t) = \frac{1}{\sigma\sqrt{2\pi}}\,\exp\!\left(-\frac{(t - \mu)^{2}}{2\sigma^{2
 \label{fig:q3-hist}
 \end{figure}
 
-Os dois histogramas apresentam formato em sino, unimodal e aproximadamente simétrico em torno de $62\,^\circ\text{C}$, acompanhando de perto a curva vermelha da PDF teórica tanto na região central quanto nas caudas. Em Box-Muller (Figura~\ref{fig:q3-hist}a), há pequenas oscilações na altura das barras próximas ao pico, típicas de uma amostra finita. Em \texttt{rnorm} (Figura~\ref{fig:q3-hist}b), a aderência central é muito próxima da curva teórica, e na cauda direita aparecem duas barras muito baixas associadas aos valores máximos da amostra (até $78{,}03\,^\circ\text{C}$), que ampliam o eixo horizontal sem comprometer a forma geral da distribuição.
+Visualmente, ambos os histogramas exibem o formato unimodal e simétrico em sino característico da distribuição normal, centrados em torno de $62\,^\circ\text{C}$ e acompanhando de perto a curva vermelha da densidade teórica tanto na região central quanto nas caudas. No histograma gerado por Box-Muller (Figura~\ref{fig:q3-hist}a), a barra mais alta ocorre no intervalo $[60;\; 61]\,^\circ\text{C}$ (densidade $\approx 0{,}1238$, ligeiramente acima do pico teórico de $0{,}1140$), acompanhada de pequena depressão em $[61;\; 62]\,^\circ\text{C}$ — flutuações pontuais típicas de uma amostra finita particionada em classes de $1\,^\circ\text{C}$. No histograma gerado por \texttt{rnorm} (Figura~\ref{fig:q3-hist}b), o pico localiza-se em $[62;\; 63]\,^\circ\text{C}$ (densidade $\approx 0{,}1189$) e a aderência visual na região central é muito próxima da curva teórica; na cauda direita, notam-se duas barras isoladas de altura mínima em $[76;\; 77]\,^\circ\text{C}$ e $[78;\; 79]\,^\circ\text{C}$, correspondentes às duas observações extremas da amostra ($76{,}76\,^\circ\text{C}$ e $78{,}03\,^\circ\text{C}$), que ampliam o eixo horizontal sem comprometer a distribuição global.
 
-Para complementar a análise visual, a Tabela~\ref{tab:q3-regra} compara as proporções empíricas de temperaturas dentro de 1, 2 e 3 desvios padrão da média teórica (variáveis \texttt{within\_bm} e \texttt{within\_r}) com a regra 68--95--99,7\% da distribuição normal.
+Para complementar a inspeção visual, a Tabela~\ref{tab:q3-regra} compara as proporções empíricas de observações dentro de 1, 2 e 3 desvios padrão em torno da média teórica $\mu = 62\,^\circ\text{C}$ (variáveis \texttt{within\_bm} e \texttt{within\_r}) com a regra empírica da distribuição normal.
 
 \begin{table}[H]
 \centering
@@ -670,29 +671,137 @@ $\mu \pm 3\sigma = [51{,}5;\; 72{,}5]\,^\circ\text{C}$ & 0,9973 (99,73\%) & 0,99
 \end{tabular}
 \end{table}
 
-Em ambos os conjuntos, as proporções empíricas concordam bem com os valores teóricos de $68{,}27\%$, $95{,}45\%$ e $99{,}73\%$, com diferenças inferiores a $1{,}2$ ponto percentual. Assim, os resultados numéricos e gráficos indicam que a implementação da transformação de Box-Muller produz amostras equivalentes às do gerador nativo \texttt{rnorm} e consistentes com o modelo $T \sim N(62;\; 3{,}5^{2})$.
+Em ambos os conjuntos, as proporções empíricas reproduzem fielmente os referenciais teóricos de $68{,}27\%$, $95{,}45\%$ e $99{,}73\%$, com diferenças inferiores a $1{,}2$ ponto percentual em todos os intervalos. Em conjunto com os resultados da Tabela~\ref{tab:q3-resumo} e dos histogramas da Figura~\ref{fig:q3-hist}, conclui-se que a implementação própria da transformação de Box-Muller produz amostras estatística e visualmente equivalentes às do gerador nativo \texttt{rnorm}, representando adequadamente a distribuição normal $N(62;\; 3{,}5^{2})$ adotada para a temperatura da CPU.
 
 \clearpage
 
 \section{Questão 4}
 
-% Introdução e desenvolvimento da questão.
+Esta questão tem o objetivo de investigar a relação entre a temperatura da CPU, $T$, e o número de requisições que exigem processamento adicional, $X$, por meio de análise de correlação e de regressão linear simples, utilizando os modelos das Questões 1 e 3: $X \sim \text{Bin}(50;\, 0{,}365)$ e $T \sim N(62;\, 3{,}5^{2})$. Conforme o enunciado, a relação entre as variáveis é uma hipótese adotada apenas para fins do exercício e não implica causalidade. Assim como nas questões anteriores, não há conjunto de dados externo: a amostra de $n = 100$ pares foi simulada em R. Foi utilizado apenas o R base, com as funções \texttt{rbinom}, \texttt{cor}, \texttt{lm}, \texttt{summary}, \texttt{resid}, \texttt{fitted}, \texttt{plot} e \texttt{abline}, além da função \texttt{box\_muller} implementada na Questão 3. Em cada ponto, o cálculo teórico foi desenvolvido primeiro e, em seguida, comparado com a saída do código R.
 
-\subsection{Ponto 1 -- Descrição}
+\subsection{Ponto 1 -- Geração da Amostra Pareada de $X$ e $T$}
 
-% Desenvolvimento.
+Foram geradas $n_{\text{obs}} = 100$ observações pareadas. Os valores de $X$ foram simulados da distribuição binomial e os de $T$ foram gerados pela função \texttt{box\_muller} com $\mu = 62\,^\circ\text{C}$ e $\sigma = 3{,}5\,^\circ\text{C}$:
+\[
+X_i \sim \text{Bin}(50;\, 0{,}365), \qquad T_i \sim N(62;\, 3{,}5^{2}), \qquad i = 1, \dots, 100
+\]
+Definiu-se uma única semente (\texttt{set.seed(M)}, com $M = 579763$) e os dois vetores foram gerados em sequência: \texttt{x\_obs <- rbinom(100, size = 50, prob = p)} e \texttt{temp\_obs <- box\_muller(100, 62, 3.5)}. O $i$-ésimo valor de $X$ e o $i$-ésimo valor de $T$ formam o $i$-ésimo par, como se tivessem sido observados no mesmo instante. Como os dois vetores consomem trechos disjuntos da sequência pseudoaleatória, as variáveis são geradas de forma independente, e a correlação populacional entre elas é, por construção, igual a zero. Isso é relevante para a interpretação dos resultados dos pontos seguintes.
 
-\subsection{Ponto 2 -- Descrição}
+A Tabela~\ref{tab:q4-pares} mostra os cinco primeiros pares da amostra gerada.
 
-% Desenvolvimento.
+\begin{table}[H]
+\centering
+\caption{Cinco primeiros pares $(X, T)$ da amostra}
+\label{tab:q4-pares}
+\begin{tabular}{cccccc}
+\hline
+$i$ & 1 & 2 & 3 & 4 & 5 \\
+\hline
+$X$ & 15 & 18 & 19 & 13 & 21 \\
+$T$ ($^\circ\text{C}$) & 62,8638 & 63,3834 & 58,5893 & 67,8574 & 70,5205 \\
+\hline
+\end{tabular}
+\end{table}
 
-\subsection{Ponto 3 -- Descrição}
+\subsection{Ponto 2 -- Diagrama de Dispersão e Correlação de Pearson}
 
-% Desenvolvimento.
+A Figura~\ref{fig:q4-scatter} apresenta o diagrama de dispersão de $T$ (eixo vertical) em função de $X$ (eixo horizontal).
 
-\subsection{Ponto 4 -- Descrição}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{imagens/scatter_q4.png}
+\caption{Diagrama de dispersão da temperatura da CPU ($T$) em função do número de requisições com processamento adicional ($X$), $n = 100$}
+\label{fig:q4-scatter}
+\end{figure}
 
-% Desenvolvimento.
+O coeficiente de correlação linear de Pearson é
+\[
+r = \frac{S_{xy}}{\sqrt{S_{xx}\,S_{yy}}}, \qquad
+S_{xy} = \sum_{i=1}^{n}(x_i - \bar{x})(t_i - \bar{t}), \quad
+S_{xx} = \sum_{i=1}^{n}(x_i - \bar{x})^{2}, \quad
+S_{yy} = \sum_{i=1}^{n}(t_i - \bar{t})^{2}
+\]
+O código R calcula $r$ pela função \texttt{cor} (variável \texttt{r\_pearson}) e pela fórmula acima (variável \texttt{r\_pearson\_formula}), com resultado igual nos dois casos:
+\[
+\boxed{r \approx 0{,}0017}
+\]
+
+O coeficiente varia entre $-1$ e $1$, e valores próximos de $0$ indicam ausência de associação \emph{linear}. O valor obtido é praticamente nulo e a nuvem de pontos da Figura~\ref{fig:q4-scatter} não exibe tendência crescente nem decrescente, nem outro padrão visível. É importante lembrar que $r \approx 0$ indica apenas a falta de relação linear, e não exclui, em geral, outras formas de relação (como uma relação quadrática). Aqui, porém, esse resultado é coerente com o procedimento de geração do Ponto 1, no qual $X$ e $T$ são independentes e, portanto, um coeficiente próximo de zero é exatamente o esperado.
+
+\subsection{Ponto 3 -- Regressão Linear Simples por Mínimos Quadrados}
+
+Considera-se o modelo $T_i = \beta_0 + \beta_1 X_i + \varepsilon_i$, com $T$ como variável dependente e $X$ como independente. As estimativas de mínimos quadrados (OLS) minimizam $\sum_i (t_i - \beta_0 - \beta_1 x_i)^2$ e são dadas por
+\[
+\hat{\beta}_1 = \frac{S_{xy}}{S_{xx}}, \qquad
+\hat{\beta}_0 = \bar{t} - \hat{\beta}_1\,\bar{x}
+\]
+O código R obtém as estimativas com a função \texttt{lm} (variáveis \texttt{beta0} e \texttt{beta1}) e pelas fórmulas fechadas (variáveis \texttt{beta0\_formula} e \texttt{beta1\_formula}), com resultados iguais: $\hat{\beta}_1 \approx 0{,}001754$ e $\hat{\beta}_0 \approx 61{,}6269$. A reta ajustada é, portanto,
+\[
+\boxed{\hat{T} = 61{,}6269 + 0{,}001754\, X}
+\]
+
+A inclinação estimada indica que cada requisição adicional com processamento extra está associada a um aumento médio de apenas $0{,}0018\,^\circ\text{C}$ em $T$, valor desprezível diante da variabilidade da temperatura, de alguns graus Celsius (o erro padrão residual, discutido no Ponto 4, é de $3{,}344\,^\circ\text{C}$). A reta ajustada é, portanto, praticamente horizontal. Além disso, $\hat{\beta}_0$ é a previsão para $X = 0$, valor praticamente impossível sob o modelo da Questão 1 ($E(X) = 18{,}25$), de modo que o coeficiente linear não tem interpretação prática confiável. A Figura~\ref{fig:q4-reg} mostra a reta ajustada sobre o diagrama de dispersão.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{imagens/reg_q4.png}
+\caption{Diagrama de dispersão com a reta ajustada por OLS, $\hat{T} = 61{,}6269 + 0{,}001754\,X$}
+\label{fig:q4-reg}
+\end{figure}
+
+\subsection{Ponto 4 -- Qualidade do Ajuste: $R^{2}$, Resíduos e Limitações}
+
+\paragraph{Coeficiente de determinação.} O $R^{2}$ mede a fração da variabilidade total de $T$ explicada pela regressão:
+\[
+R^{2} = 1 - \frac{SSE}{SST}
+\]
+em que $SSE = \sum_i e_i^{2}$ é a soma dos quadrados dos resíduos e $SST = S_{yy}$ é a soma total dos quadrados. No R, o valor é obtido por \texttt{summary(reg)\$r.squared} e confirmado pela definição acima e por $r^{2}$ (variáveis \texttt{r\_squared}, \texttt{r\_squared\_def} e \texttt{r\_squared\_cor}), pois, na regressão linear simples, $R^{2} = r^{2}$. O resultado é
+\[
+R^{2} \approx 2{,}95 \times 10^{-6}
+\]
+o que corresponde a cerca de $0{,}0003\%$ da variabilidade de $T$.
+
+\paragraph{Resíduos.} Os resíduos são $e_i = t_i - \hat{t}_i$. A Tabela~\ref{tab:q4-res} resume suas características.
+
+\begin{table}[H]
+\centering
+\caption{Resumo dos resíduos da regressão ($n = 100$)}
+\label{tab:q4-res}
+\begin{tabular}{lc}
+\hline
+\textbf{Medida} & \textbf{Valor} \\
+\hline
+Média dos resíduos                                     & $\approx 0$ ($-6 \times 10^{-18}$) \\
+Desvio padrão dos resíduos                             & 3,3271 $^\circ\text{C}$ \\
+Erro padrão residual ($\sqrt{SSE/(n-2)}$)              & 3,3440 $^\circ\text{C}$ \\
+\hline
+\end{tabular}
+\end{table}
+
+A média dos resíduos é praticamente nula, como garantido pelo método OLS quando há coeficiente linear. Como $R^{2} \approx 0$, a variabilidade dos resíduos ($3{,}33\,^\circ\text{C}$ de desvio padrão, e $3{,}34\,^\circ\text{C}$ de erro padrão residual) é praticamente a própria variabilidade de $T$. Conhecer $X$ não reduz a incerteza sobre $T$, ou seja, as previsões do modelo equivalem a usar apenas a média amostral. A Figura~\ref{fig:q4-resid} apresenta os resíduos em função dos valores ajustados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{imagens/resid_q4.png}
+\caption{Resíduos em função dos valores ajustados de $T$}
+\label{fig:q4-resid}
+\end{figure}
+
+Os resíduos distribuem-se de forma aleatória em torno de zero, sem curvatura, sem funil (variância aproximadamente constante) e sem agrupamentos evidentes. Essa aparência ``boa'' deve ser interpretada com cuidado: como a reta é praticamente horizontal, os valores ajustados são quase constantes, de modo que os resíduos são, na prática, o próprio $T$ centrado na média. Um gráfico de resíduos sem padrões indica que o modelo linear não está distorcendo os dados, mas não indica que o modelo seja útil.
+
+\paragraph{Limitações do modelo linear neste contexto.}
+\begin{itemize}
+    \item \textbf{Ausência de poder explicativo.} Com $R^{2} \approx 0$, $r \approx 0{,}002$ e $\hat{\beta}_1 \approx 0$, a reta não tem utilidade preditiva. Na forma como os dados foram gerados, $X$ e $T$ vêm de amostras independentes e só estão pareados pela posição, de modo que qualquer associação encontrada reflete o acaso da amostragem. Com outra semente, seria esperado obter outro valor de $r$ pequeno, positivo ou negativo, em torno de zero.
+    \item \textbf{Correlação não implica causalidade.} Mesmo que $r$ fosse alto, a associação não provaria que mais requisições com processamento adicional aquecem a CPU. A hipótese do enunciado é apenas uma suposição do exercício.
+    \item \textbf{Variáveis omitidas e forma da relação.} Em sistemas reais, a temperatura depende de fatores que o modelo ignora (carga total, frequência e tensão do processador, ventilação, temperatura ambiente) e a relação pode ser não linear ou saturar (por exemplo, por limitação térmica), o que a reta não captura. Além disso, $X$ é uma contagem limitada ($0 \le X \le 50$), enquanto $T$ é modelada como normal, sem limites.
+    \item \textbf{Extrapolação.} A reta só é confiável dentro da faixa de valores de $X$ efetivamente observada. Para valores fora dela, em particular $X = 0$, ao que se refere o coeficiente linear, a previsão é uma extrapolação sem respaldo nos dados.
+    \item \textbf{Pressupostos do modelo.} A regressão linear pressupõe linearidade, independência dos erros e variância constante. A análise de resíduos em função dos valores ajustados não aponta violação evidente de linearidade nem de variância constante, mas, com um sinal tão fraco e apenas 100 observações, ela tem pouco poder para detectar problemas.
+    \item \textbf{Tamanho da amostra.} Com apenas 100 observações, $r$ e $\hat{\beta}_1$ estão sujeitos à variabilidade amostral e mudariam de uma amostra para outra; associações fracas poderiam passar despercebidas.
+\end{itemize}
+
+Em conjunto, os resultados indicam que, nos dados simulados, o número de requisições com processamento adicional não ajuda a explicar a temperatura da CPU, e que o modelo linear simples, embora corretamente estimado, não é informativo neste contexto.
+
+\clearpage
 
 % ===================== REFERÊNCIAS =====================
 \clearpage
@@ -700,8 +809,7 @@ Em ambos os conjuntos, as proporções empíricas concordam bem com os valores t
 \addcontentsline{toc}{section}{Referências}
 
 \begin{enumerate}[label={[\arabic*]}, leftmargin=*, itemsep=8pt]
-    % Ajeitar referêcias depois, essas são do hw passado e que podemos utilizar
-    \item \textbf{UNIVERSIDADE FEDERAL DO CEARÁ (UFC)}. \textit{Slides das Aulas da Disciplina de Estatística para Engenharia (TI0111) -- Aulas L01 a L04}: Introdução à Estatística Descritiva, Medidas de Tendência Central, Dispersão, Separatrizes (Quartis e IQR), Gráficos (Boxplot e Histograma) e Associação Bivariada. Fortaleza, 2026.
+    \item \textbf{UNIVERSIDADE FEDERAL DO CEARÁ (UFC)}. \textit{Slides das Aulas da Disciplina de Estatística para Engenharia (TI0111) -- Aulas L10 a L22}: Variáveis Aleatórias Discretas e Contínuas, Variáveis Aleatórias Conjuntas, Estimador de Máxima Verossimilhança, Correlação, Regressão Linear Simples e Teste de Hipóteses. Fortaleza, 2026.
     
     \item \textbf{R CORE TEAM}. \textit{R: A Language and Environment for Statistical Computing}. R Foundation for Statistical Computing, Vienna, Austria, 2024. Disponível em: \url{https://www.R-project.org/}.
     
