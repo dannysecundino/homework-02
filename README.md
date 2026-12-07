@@ -26,7 +26,7 @@ O trabalho foi dividido em quatro tarefas para cada um dos integrantes e, como c
 1. Saulo Gomes: Resolução da segunda questão
 1. Bruno Lage: Resolução da terceira questão
 1. Alexandre Grangeiro: Resolução da quarta questão
-De modo que todos redigiram o relatório. Quanto às discussões, **[completar com os principais pontos debatidos no relatório]**.
+De modo que todos redigiram o relatório.
  
 ## Parâmetros Utilizados pelo Grupo
 Os parâmetros do modelo dependem do maior número de matrícula dentre os membros do grupo ($M = 579763$). A probabilidade $p$ de uma requisição exigir processamento adicional é dada por
